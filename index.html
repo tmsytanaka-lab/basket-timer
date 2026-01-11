@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>バスケタイマー PWA</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root { --bg: #000; --text: #fff; --home: #ffff00; --guest: #00ff00; --clock: #ff0000; }
+        body { background: var(--bg); color: var(--text); font-family: sans-serif; margin: 0; overflow: hidden; touch-action: none; }
+        
+        /* タイマー部分 */
+        .timer-container { text-align: center; padding: 20px; }
+        #timer { font-size: 25vw; font-weight: bold; color: var(--clock); font-family: monospace; cursor: pointer; }
+        
+        /* スコア部分 */
+        .scoreboard { display: grid; grid-template-columns: 1fr 1fr; height: 50vh; text-align: center; }
+        .team { border: 1px solid #333; display: flex; flex-direction: column; justify-content: space-around; }
+        .score { font-size: 15vw; color: var(--home); font-family: monospace; }
+        .guest .score { color: var(--guest); }
+        .foul { font-size: 4vw; color: #ff6600; }
+
+        /* 操作ボタン */
+        .btn-group { display: flex; justify-content: center; gap: 10px; padding: 10px; }
+        button { background: #333; color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 20px; cursor: pointer; }
+        .btn-plus { font-size: 40px; padding: 20px 50px; background: #444; }
+        
+        /* 設定エリア */
+        .settings { position: absolute; bottom: 10px; left: 10px; display: flex; gap: 5px; }
+        input[type="number"] { width: 60px; font-size: 20px; background: #222; color: #fff; border: 1px solid #555; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div class="timer-container">
+        <div id="timer" onclick="toggleTimer()">10:00</div>
+    </div>
+
+    <div class="scoreboard">
+        <div class="team home">
+            <div>HOME</div>
+            <div id="score-home" class="score">00</div>
+            <div class="btn-group">
+                <button class="btn-plus" onclick="changeScore('home', 1)">+</button>
+                <button onclick="changeScore('home', -1)">-</button>
+            </div>
+            <div id="foul-home" class="foul">FOULS: 0</div>
+            <button onclick="changeFoul('home', 1)">FOUL+</button>
+        </div>
+        <div class="team guest">
+            <div>GUEST</div>
+            <div id="score-guest" class="score">00</div>
+            <div class="btn-group">
+                <button class="btn-plus" onclick="changeScore('guest', 1)">+</button>
+                <button onclick="changeScore('guest', -1)">-1</button>
+            </div>
+            <div id="foul-guest" class="foul">FOULS: 0</div>
+            <button onclick="changeFoul('guest', 1)">FOUL+</button>
+        </div>
+    </div>
+
+    <div class="settings">
+        <input type="number" id="custom-min" value="10">分
+        <button onclick="setCustomTime()">時間設定</button>
+        <button onclick="resetAll()">リセット</button>
+    </div>
+
+    <script>
+        let timeLeft = 600000; // ミリ秒単位
+        let timerRunning = false;
+        let lastTimestamp;
+
+        function updateDisplay() {
+            let totalSecs = Math.floor(timeLeft / 1000);
+            let mins = Math.floor(totalSecs / 60);
+            let secs = totalSecs % 60;
+            let display;
+            
+            if (timeLeft < 60000) { // 1分未満は0.1秒まで表示
+                let ms = Math.floor((timeLeft % 1000) / 100);
+                display = `${secs}.${ms}`;
+            } else {
+                display = `${mins}:${secs.toString().padStart(2, '0')}`;
+            }
+            document.getElementById('timer').innerText = display;
+        }
+
+        function toggleTimer() {
+            timerRunning = !timerRunning;
+            if (timerRunning) {
+                lastTimestamp = performance.now();
+                requestAnimationFrame(tick);
+            }
+        }
+
+        function tick(timestamp) {
+            if (!timerRunning) return;
+            const diff = timestamp - lastTimestamp;
+            timeLeft = Math.max(0, timeLeft - diff);
+            lastTimestamp = timestamp;
+            updateDisplay();
+            if (timeLeft > 0) requestAnimationFrame(tick);
+            else {
+                timerRunning = false;
+                alert("TIME UP!");
+            }
+        }
+
+        function setCustomTime() {
+            const m = document.getElementById('custom-min').value;
+            timeLeft = m * 60 * 1000;
+            updateDisplay();
+        }
+
+        function changeScore(team, val) {
+            const el = document.getElementById(`score-${team}`);
+            let s = parseInt(el.innerText) + val;
+            el.innerText = Math.max(0, s).toString().padStart(2, '0');
+        }
+
+        function changeFoul(team, val) {
+            const el = document.getElementById(`foul-${team}`);
+            let f = parseInt(el.innerText.replace('FOULS: ', '')) + val;
+            el.innerText = `FOU
